@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Metro Case Royale</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --accent: #f59e0b;
+            --bg-panel: rgba(14, 17, 26, 0.88);
+            --border: rgba(255, 255, 255, 0.14);
+            --q-common: #94a3b8; --q-epic: #a855f7; --q-legend: #f97316;
+            --q-mythic: #ef4444; --q-gold: #fbbf24;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+        body {
+            background-color: #050608; color: #fff; height: 100vh; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .app-frame {
+            position: relative; width: 100%; max-width: 415px; height: 100vh; max-height: 860px;
+            background-color: #090b10; background-size: cover; background-position: center;
+            display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.95); border-inline: 1px solid #1e293b;
+        }
+        #loader {
+            position: absolute; inset: 0; z-index: 9999; background: #090b10 center/cover;
+            display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 65px;
+            transition: opacity 0.4s;
+        }
+        .loader-title { font-size: 30px; font-weight: 900; letter-spacing: 3px; text-shadow: 0 0 22px #a855f7; margin-bottom: 8px; }
+        .bar-wrap { width: 240px; height: 8px; background: rgba(255,255,255,0.18); border-radius: 99px; overflow: hidden; }
+        .bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #a855f7, #f59e0b); transition: width 0.2s; }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px 6px; background: linear-gradient(to bottom, rgba(0,0,0,0.88), transparent); z-index: 10;
+        }
+        .lvl-pill {
+            background: var(--bg-panel); border: 1px solid var(--border); padding: 6px 11px;
+            border-radius: 20px; font-weight: 800; font-size: 11px; cursor: pointer;
+        }
+        .currencies { display: flex; gap: 6px; }
+        .curr {
+            background: var(--bg-panel); border: 1px solid var(--border); padding: 6px 10px;
+            border-radius: 20px; font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer;
+        }
+
+        .stage {
+            flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+            padding: 6px 14px 74px; overflow: hidden;
+        }
+        .hero-area {
+            position: relative; flex: 1; display: flex; justify-content: center; align-items: center;
+        }
+        .hero-area::before {
+            content: ''; position: absolute; width: 220px; height: 280px;
+            background: radial-gradient(circle, rgba(255,255,255,0.88) 0%, rgba(168,85,247,0.35) 55%, transparent 75%);
+            border-radius: 50%; z-index: 0; pointer-events: none;
+        }
+        .hero-img {
+            position: relative; z-index: 1; height: 84%; max-height: 340px; object-fit: contain;
+            mix-blend-mode: multiply; filter: contrast(1.15); animation: breathe 3s ease-in-out infinite;
+        }
+        @keyframes breathe { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+        /* Плашка боевого титула над персонажем */
+        .title-banner {
+            position: absolute; top: 4px; left: 50%; transform: translateX(-50%); z-index: 3;
+            background: linear-gradient(90deg, rgba(239,68,68,0.25), rgba(251,191,36,0.35), rgba(239,68,68,0.25));
+            border: 1px solid rgba(251,191,36,0.65); padding: 3px 12px; border-radius: 99px;
+            font-size: 10px; font-weight: 900; color: #fbbf24; white-space: nowrap;
+            text-shadow: 0 0 8px rgba(251,191,36,0.8); cursor: pointer;
+        }
+
+        .equip-hud { position: absolute; left: 0; top: 32px; display: flex; flex-direction: column; gap: 6px; z-index: 2; }
+        .hud-slot {
+            width: 50px; height: 50px; background: rgba(255,255,255,0.12); border: 1px solid var(--border);
+            border-radius: 11px; display: flex; justify-content: center; align-items: center; position: relative;
+            backdrop-filter: blur(6px);
+        }
+        .hud-slot.gold-slot { border-color: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,0.4); }
+        .hud-slot span { position: absolute; bottom: 2px; right: 3px; font-size: 7px; color: #fff; font-weight: 800; text-shadow: 0 1px 3px #000; }
+
+        .right-hud { position: absolute; right: 0; top: 32px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; z-index: 2; }
+        .power-badge {
+            background: var(--bg-panel); border: 1px solid var(--accent);
+            padding: 7px 10px; border-radius: 12px; text-align: right;
+        }
+        .side-pill {
+            background: var(--bg-panel); border: 1px solid #38bdf8; color: #38bdf8;
+            padding: 5px 9px; border-radius: 10px; font-size: 10px; font-weight: 800; cursor: pointer;
+        }
+
+        .sprite-box {
+            width: 54px; height: 54px; border-radius: 10px; flex-shrink: 0;
+            background: radial-gradient(circle, rgba(255,255,255,0.92) 45%, rgba(255,255,255,0.15) 100%);
+            display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+        .sprite-box.lg { width: 90px; height: 90px; margin: 0 auto; }
+        .sprite-box.sm { width: 38px; height: 38px; border-radius: 7px; }
+        .sprite {
+            width: 100%; height: 100%; background-size: 300% 300%; background-repeat: no-repeat;
+            mix-blend-mode: multiply; filter: contrast(1.1);
+        }
+
+        .action-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 2px; }
+        .act-btn {
+            border: none; border-radius: 13px; padding: 12px 14px; color: #fff; font-weight: 800; font-size: 13px;
+            cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+        }
+        .act-arena { background: linear-gradient(135deg, #dc2626, #7f1d1d); }
+        .act-biz { background: linear-gradient(135deg, #059669, #064e3b); }
+
+        nav {
+            position: absolute; bottom: 0; inset-inline: 0; background: rgba(12, 14, 22, 0.97);
+            border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(6, 1fr);
+            padding: 7px 2px; z-index: 50;
+        }
+        .nav-btn {
+            background: none; border: none; color: #94a3b8; display: flex; flex-direction: column;
+            align-items: center; gap: 2px; font-size: 9px; font-weight: 700; cursor: pointer;
+        }
+        .nav-btn i { font-style: normal; font-size: 17px; }
+
+        .modal {
+            position: absolute; inset: 0; background: rgba(8, 10, 15, 0.97); z-index: 200;
+            display: none; flex-direction: column; padding: 14px; backdrop-filter: blur(12px);
+        }
+        .modal.open { display: flex; }
+        .m-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+        .m-close { background: #1e293b; border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; font-weight: bold; cursor: pointer; }
+        .m-body { flex: 1; overflow-y: auto; }
+
+        .cases-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .case-card {
+            background: #151926; border: 1px solid var(--border); border-radius: 14px;
+            padding: 12px 8px; display: flex; flex-direction: column; align-items: center; cursor: pointer;
+        }
+        .case-card.kolina {
+            grid-column: span 2;
+            background: linear-gradient(135deg, rgba(236,72,153,0.22), rgba(251,191,36,0.22));
+            border: 1.5px solid #fbbf24; box-shadow: 0 0 20px rgba(251,191,36,0.25);
+        }
+        .case-title { font-size: 12px; font-weight: 800; margin: 6px 0; text-align: center; }
+        .case-btn { background: var(--accent); color: #000; font-weight: 900; font-size: 11px; padding: 4px 12px; border-radius: 99px; }
+
+        .item-row {
+            background: #151926; border-left: 4px solid var(--q-common); border-radius: 10px; padding: 8px 10px;
+            margin-bottom: 7px; display: flex; align-items: center; gap: 10px;
+        }
+        .r-common, .r-lvl1, .r-lvl2 { border-color: var(--q-common); }
+        .r-epic, .r-lvl3, .r-lvl4 { border-color: var(--q-epic); }
+        .r-legend, .r-lvl5 { border-color: var(--q-legend); }
+        .r-mythic, .r-lvl6 { border-color: var(--q-mythic); }
+        .r-gold, .r-lvl7 { border-color: var(--q-gold); background: linear-gradient(90deg, rgba(251,191,36,0.18), #151926); }
+        .gold-text { color: #fbbf24; text-shadow: 0 0 8px rgba(251,191,36,0.6); }
+
+        .item-meta { flex: 1; }
+        .item-name { font-size: 12px; font-weight: 800; }
+        .item-sub { font-size: 10px; color: #94a3b8; }
+        .mini-btn { background: var(--accent); color: #000; border: none; padding: 6px 9px; border-radius: 6px; font-weight: 800; font-size: 11px; cursor: pointer; }
+        .mini-btn.eq { background: #10b981; color: #fff; }
+        .mini-btn.sell { background: #ef4444; color: #fff; }
+
+        .market-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }
+        .market-table th { text-align: left; color: #94a3b8; padding: 6px; border-bottom: 1px solid #334155; }
+        .market-table td { padding: 7px 6px; border-bottom: 1px solid #1e293b; vertical-align: middle; }
+
+        .roulette-wrap {
+            position: relative; width: 100%; height: 110px; background: #111420; border: 2px solid var(--accent);
+            border-radius: 14px; overflow: hidden; margin: 18px 0;
+        }
+        .roulette-pin { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: #ef4444; z-index: 5; transform: translateX(-50%); }
+        .roulette-track { display: flex; align-items: center; height: 100%; }
+        .r-card { width: 100px; height: 100px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-right: 1px solid #222; }
+        .r-card.gold-card { background: radial-gradient(circle, rgba(251,191,36,0.3), transparent); }
+
+        .hp-wrap { width: 100%; height: 12px; background: #1e293b; border-radius: 6px; overflow: hidden; margin: 6px 0; }
+        .hp-bar { height: 100%; background: #10b981; transition: width 0.2s; }
+    </style>
+</head>
+<body>
+<div class="app-frame" id="app">
+    <div id="loader">
+        <div class="loader-title">METRO ROYALE</div>
+        <div style="font-size:12px; color:#cbd5e1; margin-bottom:14px;">Загрузка арсенала и Чёрного рынка...</div>
+        <div class="bar-wrap"><div class="bar-fill" id="load-bar"></div></div>
+    </div>
+
+    <header>
+        <div class="lvl-pill" onclick="tapAdmin()">
+            <span id="ui-rank-pill">🥉 Бронза</span>
+            <span id="ui-title-pill" style="color:#f472b6;margin-left:4px;"></span>
+        </div>
+        <div class="currencies">
+            <div class="curr">💵 <span id="ui-money">15 000</span> ₽</div>
+            <div class="curr" onclick="openModal('m-stars')">⭐️ <span id="ui-donate">100</span> +</div>
+        </div>
+    </header>
+
+    <div class="stage">
+        <div class="hero-area">
+            <div class="equip-hud">
+                <div class="hud-slot" id="slot-helmet"><span>ШЛЕМ</span></div>
+                <div class="hud-slot" id="slot-armor"><span>БРОНЯ</span></div>
+                <div class="hud-slot" id="slot-weapon"><span>ОРУЖИЕ</span></div>
+                <div class="hud-slot gold-slot" id="slot-melee"><span>НОЖ</span></div>
+            </div>
+
+            <img id="hero-img" class="hero-img" alt="Оперативник">
+
+            <div class="right-hud">
+                <div class="power-badge">
+                    <div style="font-size:10px;color:#94a3b8;">⚡ МОЩЬ</div>
+                    <div style="font-size:16px;font-weight:900;color:var(--accent);" id="ui-power">30</div>
+                    <div style="font-size:10px;color:#38bdf8;font-weight:800;margin-top:2px;" id="ui-rp">🏆 0 RP</div>
+                    <div style="font-size:10px;color:#10b981;margin-top:1px;" id="ui-income">+0 ₽/мин</div>
+                </div>
+                <div class="side-pill" onclick="openModal('m-ref'); renderRef();">👥 Друзья (<span id="ui-ref-cnt">0</span>)</div>
+                <div class="side-pill" style="border-color:#fbbf24;color:#fbbf24;" onclick="claimDaily()">🎁 Бонус дня</div>
+            </div>
+        </div>
+
+        <div class="action-row">
+            <button class="act-btn act-arena" onclick="openModal('m-arena'); initArena();">
+                <div>
+                    <div>⚔️ РЕЙТИНГОВОЕ PvP</div>
+                    <div style="font-size:10px;opacity:0.85;font-weight:600;">Сражайся с игроками своей лиги (+RP и ₽)</div>
+                </div>
+                <span style="font-size:16px;">→</span>
+            </button>
+            <button class="act-btn act-biz" onclick="collectIncome()">
+                <div>
+                    <div>💼 ЗАБРАТЬ ДОХОД</div>
+                    <div style="font-size:10px;opacity:0.85;font-weight:600;">Накоплено в сейфе</div>
+                </div>
+                <span style="font-size:14px;font-weight:900;" id="ui-biz-ready">0 ₽</span>
+            </button>
+        </div>
+    </div>
+
+    <nav>
+        <button class="nav-btn" onclick="openModal('m-shop')"><i>📦</i><span>Магазин</span></button>
+        <button class="nav-btn" onclick="openModal('m-inv'); renderInv();"><i>🎒</i><span>Инвентарь</span></button>
+        <button class="nav-btn" onclick="openModal('m-talents'); renderTalents();"><i>🧬</i><span>Таланты</span></button>
+        <button class="nav-btn" onclick="openModal('m-market'); renderMarket();"><i>🏴‍☠️</i><span>Ч. Рынок</span></button>
+        <button class="nav-btn" onclick="openModal('m-rating'); renderRating();"><i>🏆</i><span>Рейтинг</span></button>
+        <button class="nav-btn" onclick="openModal('m-ach'); renderAch();"><i>⭐️</i><span>Награды</span></button>
+    </nav>
+
+    <!-- Магазин с кейсом КоЛина (ровно 5 золотых предметов, без прицела) -->
+    <div class="modal" id="m-shop">
+        <div class="m-head"><h3>📦 Магазин Кейсов</h3><button class="m-close" onclick="closeModal('m-shop')">✕</button></div>
+        <div class="m-body">
+            <div class="cases-grid">
+                <div class="case-card kolina" onclick="openStarRoulette('kolina', 1000)">
+                    <div class="sprite-box"><div class="sprite" id="case-icon-kolina"></div></div>
+                    <div class="case-title gold-text" style="font-size:14px;">👑 ЭКСКЛЮЗИВНЫЙ КЕЙС «КоЛина» ❤️</div>
+                    <div style="font-size:10px;color:#f472b6;margin-bottom:6px;">5 Золотых легенд: Меч Солнца, Керамбит, Бабочка, Остров и Джет!</div>
+                    <div class="case-btn" style="background:#fbbf24;">1 000 ⭐️</div>
+                </div>
+                <div class="case-card" onclick="openCase('weapon')">
+                    <div class="sprite-box"><div class="sprite" id="case-icon-weapon"></div></div>
+                    <div class="case-title">Оружейный / Лобби</div>
+                    <div class="case-btn">5 000 ₽</div>
+                </div>
+                <div class="case-card" onclick="openCase('armor')">
+                    <div class="sprite-box"><div class="sprite" id="case-icon-armor"></div></div>
+                    <div class="case-title">Экипировка (1-7 ур)</div>
+                    <div class="case-btn">7 500 ₽</div>
+                </div>
+                <div class="case-card" onclick="openCase('business')">
+                    <div class="sprite-box"><div class="sprite" id="case-icon-business"></div></div>
+                    <div class="case-title">Бизнес / Жилье</div>
+                    <div class="case-btn">15 000 ₽</div>
+                </div>
+                <div class="case-card" onclick="openCase('transport')">
+                    <div class="sprite-box"><div class="sprite" id="case-icon-transport"></div></div>
+                    <div class="case-title">Транспорт / ₽</div>
+                    <div class="case-btn">12 000 ₽</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="m-case" style="z-index:250;">
+        <div class="m-head"><h3>Открытие контейнера</h3><button class="m-close" onclick="closeModal('m-case')">✕</button></div>
+        <div class="m-body" style="text-align:center;">
+            <div id="case-status" style="color:var(--accent);font-weight:800;margin-top:10px;">Крутим рулетку...</div>
+            <div class="roulette-wrap">
+                <div class="roulette-pin"></div>
+                <div class="roulette-track" id="r-track"></div>
+            </div>
+            <div id="case-win-box" style="display:none;margin-top:16px;">
+                <div class="sprite-box lg"><div class="sprite" id="win-sprite"></div></div>
+                <h2 id="win-name" style="margin:10px 0 4px;"></h2>
+                <p id="win-desc" style="color:#94a3b8;font-size:13px;margin-bottom:16px;"></p>
+                <button class="mini-btn" style="padding:12px 28px;font-size:14px;" onclick="closeModal('m-case')">Забрать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Оплата Звёздами на аккаунт разработчика @Nikolay_Evgeneevich -->
+    <div class="modal" id="m-stars">
+        <div class="m-head"><h3>⭐️ Пополнение Звёзд Telegram</h3><button class="m-close" onclick="closeModal('m-stars')">✕</button></div>
+        <div class="m-body">
+            <div style="background:#151926;padding:10px;border-radius:10px;border:1px solid #fbbf24;margin-bottom:10px;font-size:11px;">
+                Перевод Звёзд на аккаунт разработчика: <b class="gold-text">@Nikolay_Evgeneevich</b><br>
+                <span style="color:#94a3b8;">Нажми «Оплатить ⭐️» — откроется профиль @Nikolay_Evgeneevich для отправки подарка/звёзд, после чего нажми «Я отправил».</span>
+            </div>
+            <div class="item-row r-epic"><div class="item-meta"><div class="item-name">Пакет «Старт» — 100 ⭐️</div><div class="item-sub">Отправка 100 ⭐️ на @Nikolay_Evgeneevich</div></div><button class="mini-btn" onclick="payStarsToDev(100)">Оплатить ⭐️</button></div>
+            <div class="item-row r-legend"><div class="item-meta"><div class="item-name">Пакет «Мажор» — 500 ⭐️</div><div class="item-sub">Отправка 500 ⭐️ на @Nikolay_Evgeneevich</div></div><button class="mini-btn" onclick="payStarsToDev(500)">Оплатить ⭐️</button></div>
+            <div class="item-row r-gold"><div class="item-meta"><div class="item-name gold-text">Пакет «КоЛина VIP» — 1 500 ⭐️</div><div class="item-sub">Отправка 1 500 ⭐️ на @Nikolay_Evgeneevich</div></div><button class="mini-btn" onclick="payStarsToDev(1500)">Оплатить ⭐️</button></div>
+            <div id="star-confirm-box" style="display:none;background:#0f172a;padding:10px;border-radius:10px;border:1px solid #10b981;text-align:center;margin-top:8px;">
+                <div style="font-size:12px;margin-bottom:6px;">Ожидается перевод <b id="pending-stars-cnt">0</b> ⭐️ на <b>@Nikolay_Evgeneevich</b></div>
+                <button class="mini-btn eq" style="width:100%;padding:8px;" onclick="confirmStarsSent()">✅ Я отправил звёзды — зачислить!</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="m-ref">
+        <div class="m-head"><h3>👥 Реферальная программа</h3><button class="m-close" onclick="closeModal('m-ref')">✕</button></div>
+        <div class="m-body" id="ref-body"></div>
+    </div>
+
+    <div class="modal" id="m-titles">
+        <div class="m-head"><h3>👑 Боевые Титулы</h3><button class="m-close" onclick="closeModal('m-titles')">✕</button></div>
+        <div class="m-body" id="titles-list"></div>
+    </div>
+
+    <!-- Админ-панель разработчика @Nikolay_Evgeneevich -->
+    <div class="modal" id="m-admin">
+        <div class="m-head"><h3 style="color:#ef4444;">🛠️ Панель Разработчика (@Nikolay_Evgeneevich)</h3><button class="m-close" onclick="closeModal('m-admin')">✕</button></div>
+        <div class="m-body">
+            <div class="item-row r-gold">
+                <div class="item-meta">
+                    <div class="item-name gold-text">Кому выдать (пусто = себе)</div>
+                    <input id="adm-target" placeholder="Ник или @username игрока" style="width:100%;margin-top:5px;padding:6px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11px;">
+                </div>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin:6px 0;">Выдать клинки и валюту:</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+                <button class="mini-btn" onclick="adminGiveBlade('k4')">☀️ Меч Солнца</button>
+                <button class="mini-btn" onclick="adminGiveBlade('k3')">🔥 Керамбит</button>
+                <button class="mini-btn" onclick="adminGiveBlade('k2')">❄️ Нож-бабочка</button>
+                <button class="mini-btn" onclick="adminGiveBlade('k1')">🧪 Штык-нож</button>
+                <button class="mini-btn eq" onclick="adminGiftStars()">+500 ⭐️ Игроку</button>
+                <button class="mini-btn" onclick="state.money+=100000; state.donate+=1000; save(); alert('Начислено себе!');">+100k ₽ / +1k ⭐️</button>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin:6px 0;">Выдать боевой титул (Боевой Континент):</div>
+            <div style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:10px;">
+                <button class="mini-btn" style="background:#a855f7;color:#fff;" onclick="adminGiveTitle('t1')">👑 Титулованный Доуло</button>
+                <button class="mini-btn" style="background:#ef4444;color:#fff;" onclick="adminGiveTitle('t2')">⚔️ Бог Асура</button>
+                <button class="mini-btn" style="background:#0284c7;color:#fff;" onclick="adminGiveTitle('t3')">🔱 Морской Бог</button>
+                <button class="mini-btn" style="background:#38bdf8;color:#000;" onclick="adminGiveTitle('t4')">❄️ Дракон Предельного Льда</button>
+                <button class="mini-btn" style="background:#f59e0b;color:#000;" onclick="adminGiveTitle('t5')">🔥 Владыка Духовных Колец</button>
+            </div>
+            <div class="item-row r-common">
+                <div class="item-meta"><div class="item-name">Сбросить весь прогресс</div></div>
+                <button class="mini-btn sell" onclick="localStorage.removeItem('metro_royale_v15'); location.reload();">Сброс</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="m-inv"><div class="m-head"><h3>🎒 Инвентарь и Крафт</h3><button class="m-close" onclick="closeModal('m-inv')">✕</button></div><div class="m-body" id="inv-list"></div></div>
+    <div class="modal" id="m-talents"><div class="m-head"><h3>🧬 Древо Талантов</h3><button class="m-close" onclick="closeModal('m-talents')">✕</button></div><div class="m-body" id="talents-list"></div></div>
+    <div class="modal" id="m-market"><div class="m-head"><h3>🏴‍☠️ Чёрный Рынок Игроков</h3><button class="m-close" onclick="closeModal('m-market')">✕</button></div><div class="m-body" id="market-list"></div></div>
+    <div class="modal" id="m-rating"><div class="m-head"><h3>🏆 Рейтинг и Лиги</h3><button class="m-close" onclick="closeModal('m-rating')">✕</button></div><div class="m-body" id="rating-list"></div></div>
+    <div class="modal" id="m-ach"><div class="m-head"><h3>⭐️ Достижения (12 шт.)</h3><button class="m-close" onclick="closeModal('m-ach')">✕</button></div><div class="m-body" id="ach-list"></div></div>
+
+    <div class="modal" id="m-arena">
+        <div class="m-head"><h3>⚔️ Рейтинговый Бой (<span id="a-league">Бронза</span>)</h3><button class="m-close" onclick="closeModal('m-arena')">✕</button></div>
+        <div class="m-body">
+            <div style="background:#151926;padding:12px;border-radius:12px;margin-bottom:10px;text-align:center;border:1px solid #334155;">
+                <div style="font-size:32px;">🥷</div>
+                <div style="font-weight:800;margin:3px 0;" id="a-ename">Соперник</div>
+                <div style="font-size:11px;color:#fbbf24;margin-bottom:4px;" id="a-erank">Лига: Бронза • Сила: 20</div>
+                <div class="hp-wrap"><div class="hp-bar" id="a-ehp-bar" style="background:#ef4444;width:100%;"></div></div>
+                <div id="a-ehp-txt" style="font-size:11px;color:#94a3b8;">90 / 90 HP</div>
+            </div>
+            <div style="background:#151926;padding:12px;border-radius:12px;margin-bottom:12px;text-align:center;border:1px solid #334155;">
+                <div style="font-weight:800;">Твой оперативник (Мощь: <span id="a-ppwr">30</span>)</div>
+                <div class="hp-wrap"><div class="hp-bar" id="a-php-bar" style="width:100%;"></div></div>
+                <div id="a-php-txt" style="font-size:11px;color:#94a3b8;">160 / 160 HP</div>
+            </div>
+            <div id="a-log" style="text-align:center;color:var(--accent);font-weight:800;min-height:22px;margin-bottom:10px;font-size:12px;"></div>
+            <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:8px;">
+                <button class="act-btn act-arena" style="justify-content:center;font-size:13px;" onclick="hitEnemy()">🔥 АТАКОВАТЬ</button>
+                <button class="mini-btn" style="border-radius:13px;font-size:12px;" onclick="initArena()">🔄 Новый враг</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEV_USERNAME = 'Nikolay_Evgeneevich';
+        const tg = window.Telegram?.WebApp;
+        if (tg) tg.expand();
+
+        window.onerror = function() { runSelfHeal(false); return true; };
+
+        const RESOLVED_IMG = {};
+        const ALL_BASE_NAMES = [
+            'splash_bg', 'loading', 'lobby_bg', 'lobby_cyber', 'lobby_dragon', 'lobby_glacier', 'lobby_pharaoh',
+            'hero', 'icon', 'sheet_armors', 'sheet_biz', 'sheet_blades', 'sheet_cars',
+            'sheet_cases1', 'sheet_cases2', 'sheet_helmets', 'sheet_houses', 'sheet_weapons'
+        ];
+
+        function resolveImages(callback) {
+            let left = ALL_BASE_NAMES.length;
+            ALL_BASE_NAMES.forEach(base => {
+                const candidates = [`${base}_png.png`, `${base}_png.jpg`, `${base}_png.webp`, `${base}.png`, `${base}_png`];
+                let idx = 0;
+                function tryNext() {
+                    if (idx >= candidates.length) { RESOLVED_IMG[base] = `${base}_png.png`; if (--left === 0) callback(); return; }
+                    const testImg = new Image();
+                    const url = candidates[idx++];
+                    testImg.onload = () => { RESOLVED_IMG[base] = url; if (--left === 0) callback(); };
+                    testImg.onerror = tryNext;
+                    testImg.src = url;
+                }
+                tryNext();
+            });
+        }
+
+        function spriteStyle(base, col, row) {
+            return `background-image:url('${RESOLVED_IMG[base]}'); background-position:${col * 50}% ${row * 50}%;`;
+        }
+        function singleStyle(base) {
+            return `background-image:url('${RESOLVED_IMG[base]}'); background-size:cover; background-position:center;`;
+        }
+
+        const TITLES_DB = [
+            { id: 't1', name: '👑 Титулованный Доуло', bonusPwr: 150, desc: 'Высший ранг мастера духов (+150 к мощи)' },
+            { id: 't2', name: '⚔️ Бог Асура',          bonusPwr: 300, desc: 'Наследие бога войны и резни (+300 к мощи)' },
+            { id: 't3', name: '🔱 Морской Бог',        bonusPwr: 250, desc: 'Властелин безбрежных глубин (+250 к мощи)' },
+            { id: 't4', name: '❄️ Дракон Предельного Льда', bonusPwr: 200, desc: 'Абсолютный холод императрицы снега (+200 к мощи)' },
+            { id: 't5', name: '🔥 Владыка Духовных Колец', bonusPwr: 180, desc: 'Повелитель стотысячелетних колец (+180 к мощи)' }
+        ];
+
+        const RANKS = [
+            { name: '🥉 Бронза',     min: 0,    pwrMin: 20,  pwrMax: 80,   winRp: 30, loseRp: 10 },
+            { name: '🥈 Серебро',    min: 300,  pwrMin: 85,  pwrMax: 220,  winRp: 28, loseRp: 12 },
+            { name: '🥇 Золото',     min: 700,  pwrMin: 230, pwrMax: 520,  winRp: 26, loseRp: 14 },
+            { name: '💠 Платина',    min: 1200, pwrMin: 530, pwrMax: 1050, winRp: 24, loseRp: 16 },
+            { name: '💎 Алмаз',      min: 1800, pwrMin: 1060,pwrMax: 1900, winRp: 22, loseRp: 18 },
+            { name: '👑 Завоеватель',min: 2500, pwrMin: 1950,pwrMax: 3500, winRp: 20, loseRp: 20 }
+        ];
+        function getRank(rp) {
+            let cur = RANKS[0];
+            for (const r of RANKS) { if (rp >= r.min) cur = r; }
+            return cur;
+        }
+
+        const RARITY_INFO = {
+            common: { label: 'Обычное', css: 'r-common', next: 'epic' },
+            epic:   { label: 'Эпическое', css: 'r-epic', next: 'legend' },
+            legend: { label: 'Легендарное', css: 'r-legend', next: 'mythic' },
+            mythic: { label: 'Мифическое', css: 'r-mythic', next: 'gold' },
+            gold:   { label: '★ Золотое', css: 'r-gold', next: null }
+        };
+        function getBadgeText(it) {
+            if (it.type === 'helmet' || it.type === 'armor') return `${it.lvl} ур.`;
+            return RARITY_INFO[it.rarity]?.label || 'Обычное';
+        }
+        function getRowClass(it) {
+            if (it.type === 'helmet' || it.type === 'armor') return `r-lvl${it.lvl}`;
+            return RARITY_INFO[it.rarity]?.css || 'r-common';
+        }
+
+        let DB = {};
+        function buildDB() {
+            DB = {
+                weapon: [
+                    { id:'w1', name:'Сковорода Выжившего', type:'weapon', rarity:'common', weight:32, pwr:25, price:1500, img:spriteStyle('sheet_blades',1,1) },
+                    { id:'w4', name:'AK-47 «Кровавый спорт»', type:'weapon', rarity:'epic', weight:24, pwr:95, price:4500, img:spriteStyle('sheet_weapons',0,2) },
+                    { id:'w5', name:'M416 «Ледник»', type:'weapon', rarity:'epic', weight:20, pwr:150, price:7000, img:spriteStyle('sheet_weapons',0,0) },
+                    { id:'w6', name:'M416 «Шут»', type:'weapon', rarity:'legend', weight:12, pwr:230, price:12000, img:spriteStyle('sheet_weapons',1,0) },
+                    { id:'w7', name:'AWM «Азимов»', type:'weapon', rarity:'legend', weight:10, pwr:270, price:14500, img:spriteStyle('sheet_weapons',2,1) },
+                    { id:'w8', name:'Золотой АК-47', type:'weapon', rarity:'mythic', weight:5, pwr:380, price:24000, img:spriteStyle('sheet_weapons',1,1) },
+                    { id:'w9', name:'Рельсотрон «Фантом»', type:'weapon', rarity:'mythic', weight:4, pwr:450, price:30000, img:spriteStyle('sheet_weapons',2,2) },
+                    { id:'bg1', name:'Лобби: Кибер-Бункер', type:'bg', rarity:'common', weight:10, bgBase:'lobby_bg', price:3000, img:singleStyle('lobby_bg') },
+                    { id:'bg2', name:'Лобби: Храм Фараона', type:'bg', rarity:'epic', weight:8, bgBase:'lobby_pharaoh', price:6500, img:singleStyle('lobby_pharaoh') },
+                    { id:'bg3', name:'Лобби: Цитадель Дракона', type:'bg', rarity:'legend', weight:5, bgBase:'lobby_dragon', price:11000, img:singleStyle('lobby_dragon') },
+                    { id:'bg4', name:'Лобби: Ледяной Трон', type:'bg', rarity:'legend', weight:5, bgBase:'lobby_glacier', price:11000, img:singleStyle('lobby_glacier') },
+                    { id:'bg5', name:'Лобби: Пентхаус Сити', type:'bg', rarity:'mythic', weight:3, bgBase:'lobby_cyber', price:20000, img:singleStyle('lobby_cyber') },
+                    { id:'k1', name:'★ Штык-нож «Яд»', type:'melee', rarity:'gold', weight:1.5, pwr:550, price:50000, img:spriteStyle('sheet_blades',0,1) },
+                    { id:'k2', name:'★ Нож-бабочка «Ледник»', type:'melee', rarity:'gold', weight:1.5, pwr:650, price:65000, img:spriteStyle('sheet_blades',2,0) },
+                    { id:'k3', name:'★ Керамбит «Пламя»', type:'melee', rarity:'gold', weight:1, pwr:780, price:85000, img:spriteStyle('sheet_blades',1,0) },
+                    { id:'k4', name:'★ Меч Солнца «Рагнарек»', type:'melee', rarity:'gold', weight:0.8, pwr:990, price:120000, img:spriteStyle('sheet_blades',0,0) }
+                ],
+                armor: [
+                    { id:'h1', name:'Каска Новобранца (1 ур)', type:'helmet', lvl:1, weight:25, pwr:20, price:1200, img:spriteStyle('sheet_helmets',0,0) },
+                    { id:'a1', name:'Бронежилет (1 ур)', type:'armor', lvl:1, weight:25, pwr:25, price:1400, img:spriteStyle('sheet_armors',0,0) },
+                    { id:'h2', name:'Шлем Спецназа (2 ур)', type:'helmet', lvl:2, weight:20, pwr:45, price:2500, img:spriteStyle('sheet_helmets',1,0) },
+                    { id:'a2', name:'Тактический жилет (2 ур)', type:'armor', lvl:2, weight:20, pwr:55, price:3000, img:spriteStyle('sheet_armors',1,0) },
+                    { id:'h3', name:'Штурмовой шлем (3 ур)', type:'helmet', lvl:3, weight:15, pwr:80, price:4800, img:spriteStyle('sheet_helmets',2,0) },
+                    { id:'a3', name:'Армейская броня (3 ур)', type:'armor', lvl:3, weight:15, pwr:95, price:5500, img:spriteStyle('sheet_armors',2,0) },
+                    { id:'h4', name:'Кибер-шлем (4 ур)', type:'helmet', lvl:4, weight:10, pwr:135, price:8500, img:spriteStyle('sheet_helmets',0,1) },
+                    { id:'a4', name:'Неоновая броня (4 ур)', type:'armor', lvl:4, weight:10, pwr:160, price:9800, img:spriteStyle('sheet_armors',0,1) },
+                    { id:'h5', name:'Шлем «Кобра» (5 ур)', type:'helmet', lvl:5, weight:7, pwr:210, price:14000, img:spriteStyle('sheet_helmets',1,1) },
+                    { id:'a5', name:'Экзо-каркас «Кобра» (5 ур)', type:'armor', lvl:5, weight:7, pwr:250, price:16500, img:spriteStyle('sheet_armors',1,1) },
+                    { id:'h6', name:'Шлем «Стальной фронт» (6 ур)', type:'helmet', lvl:6, weight:4, pwr:310, price:22000, img:spriteStyle('sheet_helmets',2,1) },
+                    { id:'a6', name:'Броня «Стальной фронт» (6 ур)', type:'armor', lvl:6, weight:4, pwr:360, price:26000, img:spriteStyle('sheet_armors',2,2) },
+                    { id:'h7', name:'★ Корона Фараона (7 ур)', type:'helmet', lvl:7, weight:2, pwr:480, price:40000, img:spriteStyle('sheet_helmets',0,2) },
+                    { id:'a7', name:'★ Доспех Фараона (7 ур)', type:'armor', lvl:7, weight:2, pwr:560, price:48000, img:spriteStyle('sheet_armors',0,2) },
+                    { id:'h7b', name:'★ Шлем Демона (7 ур)', type:'helmet', lvl:7, weight:1.5, pwr:510, price:44000, img:spriteStyle('sheet_helmets',1,2) },
+                    { id:'a7b', name:'★ Тяжелый Мех (7 ур)', type:'armor', lvl:7, weight:1.5, pwr:620, price:55000, img:spriteStyle('sheet_armors',2,1) }
+                ],
+                business: [
+                    { id:'b1', name:'Старый Гараж', type:'biz', rarity:'common', weight:28, inc:100, price:5000, img:spriteStyle('sheet_houses',0,0) },
+                    { id:'b2', name:'Шаурмечная 24/7', type:'biz', rarity:'common', weight:24, inc:220, price:8500, img:spriteStyle('sheet_houses',2,2) },
+                    { id:'b3', name:'Автомойка Люкс', type:'biz', rarity:'epic', weight:18, inc:420, price:14000, img:spriteStyle('sheet_biz',0,0) },
+                    { id:'b4', name:'Двухуровневый Лофт', type:'biz', rarity:'epic', weight:14, inc:700, price:21000, img:spriteStyle('sheet_houses',0,1) },
+                    { id:'b5', name:'VIP Ночной Клуб', type:'biz', rarity:'legend', weight:8, inc:1200, price:32000, img:spriteStyle('sheet_biz',0,1) },
+                    { id:'b6', name:'Вилла с бассейном', type:'biz', rarity:'legend', weight:5, inc:1900, price:48000, img:spriteStyle('sheet_houses',2,1) },
+                    { id:'b7', name:'Золотое Казино', type:'biz', rarity:'mythic', weight:2.5, inc:3200, price:75000, img:spriteStyle('sheet_biz',0,2) },
+                    { id:'b8', name:'★ Частный Остров', type:'biz', rarity:'gold', weight:1.2, inc:5000, price:120000, img:spriteStyle('sheet_houses',1,2) }
+                ],
+                transport: [
+                    { id:'c1', name:'Ржавый Скутер', type:'car', rarity:'common', weight:26, pwr:30, price:3500, img:spriteStyle('sheet_cars',0,0) },
+                    { id:'m1', name:'Пачка баксов (8 000 ₽)', type:'cash', rarity:'common', weight:25, cash:8000, price:8000, img:spriteStyle('sheet_cases1',0,1) },
+                    { id:'c2', name:'Белая Приора на стиле', type:'car', rarity:'epic', weight:20, pwr:75, price:7000, img:spriteStyle('sheet_cars',1,0) },
+                    { id:'c3', name:'Toyota Mark II', type:'car', rarity:'epic', weight:16, pwr:135, price:12000, img:spriteStyle('sheet_cars',2,0) },
+                    { id:'c4', name:'Subaru WRX STI', type:'car', rarity:'legend', weight:11, pwr:210, price:18000, img:spriteStyle('sheet_cars',0,1) },
+                    { id:'c5', name:'Mercedes G-Class (Гелик)', type:'car', rarity:'legend', weight:7, pwr:310, price:28000, img:spriteStyle('sheet_cars',1,1) },
+                    { id:'m2', name:'Сейф с алмазами (35 000 ₽)', type:'cash', rarity:'mythic', weight:4, cash:35000, price:35000, img:spriteStyle('sheet_cases1',1,1) },
+                    { id:'c6', name:'Bugatti Chiron', type:'car', rarity:'mythic', weight:2.5, pwr:520, price:55000, img:spriteStyle('sheet_cars',0,2) },
+                    { id:'c7', name:'★ Личный Бизнес-Джет', type:'car', rarity:'gold', weight:1.2, pwr:780, price:90000, img:spriteStyle('sheet_cars',1,2) }
+                ]
+            };
+        }
+
+        function pickWeighted(pool) {
+            const total = pool.reduce((s, it) => s + (it.weight || 10), 0);
+            let r = Math.random() * total;
+            for (const it of pool) { if ((r -= (it.weight || 10)) <= 0) return it; }
+            return pool[0];
+        }
+
+        let state = JSON.parse(localStorage.getItem('metro_royale_v15')) || {
+            money: 15000, donate: 100, cases: 0, wins: 0, rp: 0,
+            bank: 0, lastTick: Date.now(), lastDaily: 0,
+            title: '',
+            refs: [], butterflyClaimed: false,
+            claimedAchs: [], claimedTopWeek: false,
+            bgBase: 'lobby_bg',
+            inv: [],
+            marketLots: [
+                { id: 'lot1', seller: '@Anubis_777', item: { id:'w6', name:'M416 «Шут»', type:'weapon', rarity:'legend', pwr:230, price:12000 }, curr: 'rub', cost: 18500 },
+                { id: 'lot2', seller: '@Sakhalin_Boss', item: { id:'k3', name:'★ Керамбит «Пламя»', type:'melee', rarity:'gold', pwr:780, price:85000 }, curr: 'stars', cost: 450 }
+            ],
+            eq: { weapon: null, helmet: null, armor: null, melee: null },
+            talents: { atk: 1, biz: 1 }
+        };
+
+        function isDevAccount() {
+            const uname = (tg?.initDataUnsafe?.user?.username || '').toLowerCase();
+            return uname === DEV_USERNAME;
+        }
+
+        function getPlayerName() {
+            const u = tg?.initDataUnsafe?.user;
+            if (!u) return 'ВЫ (Оперативник)';
+            return u.username ? `@${u.username}` : u.first_name;
+        }
+
+        function runSelfHeal(notify) {
+            let fixed = 0;
+            if (!Number.isFinite(state.money) || state.money < 0) { state.money = 15000; fixed++; }
+            if (!Number.isFinite(state.donate) || state.donate < 0) { state.donate = 100; fixed++; }
+            if (!Number.isFinite(state.rp) || state.rp < 0) { state.rp = 0; fixed++; }
+            if (!Number.isFinite(state.bank) || state.bank < 0) { state.bank = 0; fixed++; }
+            if (!Array.isArray(state.inv)) { state.inv = []; fixed++; }
+            if (!Array.isArray(state.refs)) { state.refs = []; fixed++; }
+            if (!Array.isArray(state.unlockedTitles)) { state.unlockedTitles = []; fixed++; }
+            if (!Array.isArray(state.marketLots)) { state.marketLots = []; fixed++; }
+            const now = Date.now();
+            const before = state.inv.length;
+            state.inv = state.inv.filter(it => !it.expiresAt || it.expiresAt > now);
+            if (state.eq.melee?.expiresAt && state.eq.melee.expiresAt <= now) state.eq.melee = null;
+            if (state.inv.length < before) fixed++;
+            save();
+            if (notify) alert(fixed > 0 ? `Авто-лечение: исправлено ${fixed} параметров!` : '✅ Система работает идеально!');
+        }
+
+        function save() {
+            state.lastTick = Date.now();
+            localStorage.setItem('metro_royale_v15', JSON.stringify(state));
+            renderHUD();
+        }
+
+        function tickPassiveIncome() {
+            const perMin = getIncome();
+            if (perMin > 0) {
+                const now = Date.now();
+                const elapsedSec = (now - (state.lastTick || now)) / 1000;
+                if (elapsedSec >= 1) {
+                    state.bank = (state.bank || 0) + (perMin / 60) * elapsedSec;
+                    state.lastTick = now;
+                    localStorage.setItem('metro_royale_v15', JSON.stringify(state));
+                    document.getElementById('ui-biz-ready').innerText = Math.floor(state.bank).toLocaleString() + ' ₽';
+                }
+            }
+        }
+        setInterval(tickPassiveIncome, 1000);
+        setInterval(() => runSelfHeal(false), 15000);
+
+        let adminTaps = 0;
+        function tapAdmin() {
+            if (isDevAccount()) { openModal('m-admin'); return; }
+            if (++adminTaps >= 5) { adminTaps = 0; openModal('m-admin'); }
+        }
+
+        function adminGiveTitle(titleName) {
+            const target = document.getElementById('adm-target').value.trim();
+            if (!target) {
+                state.title = titleName;
+                save();
+                alert(`👑 Тебе присвоен боевой титул: ${titleName}!`);
+            } else {
+                alert(`👑 Игроку ${target} выдан боевой титул: ${titleName}!`);
+            }
+        }
+
+        function adminGiveBlade(id) {
+            const blade = DB.weapon.find(i => i.id === id);
+            if (!blade) return;
+            const target = document.getElementById('adm-target').value.trim();
+            state.inv.push({ ...blade, uid: Date.now() + Math.random() });
+            save();
+            alert(target ? `⚔️ Игроку ${target} выдан клинок: ${blade.name}!` : `⚔️ Тебе в инвентарь добавлен: ${blade.name}!`);
+        }
+
+        function adminGiftStars() {
+            const target = document.getElementById('adm-target').value.trim();
+            if (!target) return alert('Введи ник или @username игрока!');
+            state.donate += 500; save();
+            alert(`⭐️ Игроку ${target} начислено +500 Звёзд!`);
+        }
+
+        let pendingStarsAmount = 0;
+        function payStarsToDev(amount) {
+            pendingStarsAmount = amount;
+            document.getElementById('pending-stars-cnt').innerText = amount;
+            document.getElementById('star-confirm-box').style.display = 'block';
+            const url = 'https://t.me';
+            if (tg?.openTelegramLink) tg.openTelegramLink(url);
+            else window.open(url, '_blank');
+        }
+        function confirmStarsSent() {
+            if (!pendingStarsAmount) return;
+            state.donate += pendingStarsAmount;
+            const added = pendingStarsAmount;
+            pendingStarsAmount = 0;
+            document.getElementById('star-confirm-box').style.display = 'none';
+            save();
+            closeModal('m-stars');
+            alert(`⭐️ Спасибо! +${added} Звёзд зачислено на твой игровой баланс!`);
+        }
+
+        function claimDaily() {
+            if (Date.now() - (state.lastDaily || 0) < 86400000) return alert('Ежедневный бонус уже получен! Приходи завтра.');
+            state.lastDaily = Date.now();
+            state.money += 5000; state.donate += 30; save();
+            alert('🎁 Ежедневный бонус: +5 000 ₽ и +30 ⭐️!');
+        }
+
+        window.onload = () => {
+            resolveImages(() => {
+                buildDB();
+                if (isDevAccount() && !state.title) state.title = '👑 Разработчик';
+                runSelfHeal(false);
+                tickPassiveIncome();
+                document.getElementById('loader').style.backgroundImage = `linear-gradient(to top, rgba(9,11,16,0.95), rgba(9,11,16,0.35)), url('${RESOLVED_IMG['splash_bg']}')`;
+                document.getElementById('hero-img').src = RESOLVED_IMG['hero'];
+                document.getElementById('case-icon-kolina').style = spriteStyle('sheet_blades', 0, 0);
+                document.getElementById('case-icon-weapon').style = spriteStyle('sheet_cases2', 0, 1);
+                document.getElementById('case-icon-armor').style = spriteStyle('sheet_cases1', 2, 1);
+                document.getElementById('case-icon-business').style = spriteStyle('sheet_cases1', 2, 0);
+                document.getElementById('case-icon-transport').style = spriteStyle('sheet_cases1', 0, 1);
+
+                let w = 0;
+                const t = setInterval(() => {
+                    w += 34;
+                    document.getElementById('load-bar').style.width = Math.min(100, w) + '%';
+                    if (w >= 100) {
+                        clearInterval(t);
+                        setTimeout(() => {
+                            document.getElementById('loader').style.opacity = '0';
+                            setTimeout(() => document.getElementById('loader').style.display = 'none', 350);
+                        }, 200);
+                    }
+                }, 150);
+                renderHUD();
+            });
+        };
+
+        function getPower() {
+            let p = 10 + (state.talents.atk * 20);
+            if (state.eq.weapon) p += state.eq.weapon.pwr;
+            if (state.eq.helmet) p += state.eq.helmet.pwr;
+            if (state.eq.armor) p += state.eq.armor.pwr;
+            if (state.eq.melee) p += state.eq.melee.pwr;
+            const cars = state.inv.filter(i => i.type === 'car');
+            if (cars.length) p += Math.max(...cars.map(c => c.pwr));
+            return p;
+        }
+
+        function getIncome() {
+            let inc = state.inv.filter(i => i.type === 'biz').reduce((s, i) => s + i.inc, 0);
+            return Math.floor(inc * (1 + (state.talents.biz - 1) * 0.20));
+        }
+
+        function renderHUD() {
+            const bgUrl = RESOLVED_IMG[state.bgBase] || RESOLVED_IMG['lobby_bg'];
+            const rank = getRank(state.rp || 0);
+            const activeRefs = (state.refs || []).filter(r => r.fights >= 3).length;
+            document.getElementById('app').style.backgroundImage = `linear-gradient(to bottom, rgba(0,0,0,0.28), rgba(9,11,16,0.86)), url('${bgUrl}')`;
+            document.getElementById('ui-money').innerText = state.money.toLocaleString();
+            document.getElementById('ui-donate').innerText = state.donate;
+            document.getElementById('ui-rank-pill').innerText = rank.name;
+            document.getElementById('ui-title-pill').innerText = state.title ? `• ${state.title}` : (isDevAccount() ? '• 👑 DEV' : '');
+            document.getElementById('ui-power').innerText = getPower();
+            document.getElementById('ui-rp').innerText = `🏆 ${state.rp || 0} RP`;
+            document.getElementById('ui-income').innerText = '+' + getIncome().toLocaleString() + ' ₽/мин';
+            document.getElementById('ui-biz-ready').innerText = Math.floor(state.bank || 0).toLocaleString() + ' ₽';
+            document.getElementById('ui-ref-cnt').innerText = activeRefs;
+
+            const labels = { helmet:'ШЛЕМ', armor:'БРОНЯ', weapon:'ОРУЖИЕ', melee:'НОЖ' };
+            ['helmet','armor','weapon','melee'].forEach(slot => {
+                const el = document.getElementById('slot-' + slot);
+                const item = state.eq[slot];
+                el.innerHTML = (item ? `<div class="sprite-box sm"><div class="sprite" style="${item.img}"></div></div>` : '') + `<span>${labels[slot]}</span>`;
+            });
+        }
+
+        const PRICES = { weapon: 5000, armor: 7500, business: 15000, transport: 12000 };
+
+        function openCase(cat) {
+            const cost = PRICES[cat];
+            if (state.money < cost) return alert('Недостаточно ₽! Сражайся на Арене или забери доход.');
+            state.money -= cost; state.cases++;
+            runRouletteAnim(DB[cat]);
+        }
+
+        function openStarRoulette(type, cost) {
+            if (state.donate < cost) return alert(`Нужно ${cost} ⭐️! Пополни баланс или заработай в Рейтинге/Достижениях.`);
+            state.donate -= cost; state.cases++;
+            const kolina5Gold = [
+                DB.weapon.find(i => i.id === 'k4'),
+                DB.weapon.find(i => i.id === 'k3'),
+                DB.weapon.find(i => i.id === 'k2'),
+                DB.business.find(i => i.id === 'b8'),
+                DB.transport.find(i => i.id === 'c7')
+            ];
+            runRouletteAnim(kolina5Gold);
+        }
+
+        function runRouletteAnim(pool) {
+            const winItem = { ...pickWeighted(pool), uid: Date.now() + Math.random() };
+            openModal('m-case');
+            document.getElementById('case-win-box').style.display = 'none';
+            document.getElementById('case-status').innerText = 'Крутим рулетку...';
+            const track = document.getElementById('r-track');
+            track.style.transition = 'none'; track.style.transform = 'translateX(0px)';
+
+            let html = '';
+            for (let i = 0; i < 32; i++) {
+                const it = (i === 26) ? winItem : pickWeighted(pool);
+                const isGold = it.rarity === 'gold' || it.lvl === 7;
+                html += `<div class="r-card ${isGold?'gold-card':''}"><div class="sprite-box"><div class="sprite" style="${it.img}"></div></div><div style="font-size:9px;margin-top:4px;${isGold?'color:#fbbf24;font-weight:bold;':''}">${getBadgeText(it)}</div></div>`;
+            }
+            track.innerHTML = html;
+
+            setTimeout(() => {
+                const offset = (26 * 100) - (track.parentElement.offsetWidth / 2) + 50;
+                track.style.transition = 'transform 3s cubic-bezier(0.1, 0.85, 0.2, 1)';
+                track.style.transform = `translateX(-${offset}px)`;
+            }, 50);
+
+            setTimeout(() => {
+                const isGold = winItem.rarity === 'gold' || winItem.lvl === 7;
+                document.getElementById('case-status').innerHTML = isGold ? '🔥 СУПЕР-РЕДКИЙ ЗОЛОТОЙ ДРОП!' : 'ТВОЙ ВЫИГРЫШ!';
+                document.getElementById('case-win-box').style.display = 'block';
+                document.getElementById('win-sprite').style = winItem.img;
+                document.getElementById('win-name').innerHTML = isGold ? `<span class="gold-text">${winItem.name}</span>` : winItem.name;
+                if (winItem.type === 'cash') {
+                    state.money += winItem.cash;
+                    document.getElementById('win-desc').innerText = `Зачислено на баланс: +${winItem.cash} ₽`;
+                } else {
+                    state.inv.push(winItem);
+                    document.getElementById('win-desc').innerText = `${getBadgeText(winItem)} • Отправлено в инвентарь`;
+                }
+                save();
+            }, 3200);
+        }
+
+        function collectIncome() {
+            const ready = Math.floor(state.bank || 0);
+            if (ready <= 0) return alert('В сейфе пока пусто! Купи бизнес в Магазине.');
+            state.money += ready; state.bank = 0; save();
+            alert(`Ты забрал накопленный доход: +${ready.toLocaleString()} ₽`);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add('open'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+        function renderInv() {
+            const box = document.getElementById('inv-list');
+            if (!state.inv.length) { box.innerHTML = '<p style="color:#94a3b8;text-align:center;margin-top:20px;">Инвентарь пуст</p>'; return; }
+            box.innerHTML = state.inv.map((it, idx) => {
+                const isEq = (state.eq[it.type]?.uid === it.uid) || (it.type === 'bg' && state.bgBase === it.bgBase);
+                const canUse = ['weapon','helmet','armor','melee','bg'].includes(it.type);
+                const isGold = it.rarity === 'gold' || it.lvl === 7;
+                const sameCount = state.inv.filter(x => x.id === it.id && !x.expiresAt).length;
+                const canCraft = sameCount >= 3 && RARITY_INFO[it.rarity]?.next;
+                const timeLeft = it.expiresAt ? `⏳ Осталось ${Math.ceil((it.expiresAt - Date.now())/3600000)} ч.` : '';
+                return `<div class="item-row ${getRowClass(it)}"><div class="sprite-box"><div class="sprite" style="${it.img}"></div></div><div class="item-meta"><div class="item-name ${isGold?'gold-text':''}">${it.name}</div><div class="item-sub">${getBadgeText(it)} ${timeLeft} • ${it.pwr ? 'Мощь +' + it.pwr : it.inc ? 'Доход +' + it.inc + '₽/мин' : 'Фон'}</div></div>${canCraft ? `<button class="mini-btn" style="background:#a855f7;color:#fff;" onclick="craftUp('${it.id}')">Крафт x3</button>` : ''}${canUse ? `<button class="mini-btn ${isEq?'eq':''}" onclick="useItem(${idx})">${isEq?'Надето':'Надеть'}</button>` : ''}${!it.expiresAt ? `<button class="mini-btn sell" onclick="sellItem(${idx})">+${Math.floor(it.price*0.7)}₽</button>` : ''}</div>`;
+            }).join('');
+        }
+        function craftUp(id) {
+            const base = state.inv.find(x => x.id === id && !x.expiresAt);
+            if (!base) return;
+            const nextQ = RARITY_INFO[base.rarity]?.next;
+            if (!nextQ) return;
+            let removed = 0;
+            state.inv = state.inv.filter(x => {
+                if (x.id === id && !x.expiresAt && removed < 3) {
+                    if (state.eq[x.type]?.uid === x.uid) state.eq[x.type] = null;
+                    removed++; return false;
+                }
+                return true;
+            });
+            const upgraded = { ...base, uid: Date.now(), rarity: nextQ, name: `${base.name} [${RARITY_INFO[nextQ].label}]`, pwr: base.pwr ? Math.floor(base.pwr * 1.45) : undefined, inc: base.inc ? Math.floor(base.inc * 1.45) : undefined, price: Math.floor(base.price * 2) };
+            state.inv.push(upgraded); save(); renderInv();
+            alert(`✨ Успешный крафт! Получен предмет: ${upgraded.name}!`);
+        }
+        function useItem(idx) {
+            const it = state.inv[idx];
+            if (it.type === 'bg') state.bgBase = it.bgBase;
+            else state.eq[it.type] = it;
+            save(); renderInv();
+        }
+        function sellItem(idx) {
+            const it = state.inv[idx];
+            if (state.eq[it.type]?.uid === it.uid) state.eq[it.type] = null;
+            state.money += Math.floor(it.price * 0.7);
+            state.inv.splice(idx, 1);
+            save(); renderInv();
+        }
+
+        function renderTalents() {
+            const list = [
+                { k:'atk', n:'Боевая подготовка', d:'+20 к мощи за уровень', c: state.talents.atk * 3000 },
+                { k:'biz', n:'Империя бизнеса', d:'+20% к доходу недвижимости', c: state.talents.biz * 4000 }
+            ];
+            document.getElementById('talents-list').innerHTML = list.map(t => `<div class="item-row r-epic"><div class="item-meta"><div class="item-name">${t.n} (Ур. ${state.talents[t.k]})</div><div class="item-sub">${t.d}</div></div><button class="mini-btn" onclick="upTalent('${t.k}',${t.c})">${t.c} ₽</button></div>`).join('');
+        }
+        function upTalent(k, c) {
+            if (state.money < c) return alert('Недостаточно ₽');
+            state.money -= c; state.talents[k]++; save(); renderTalents();
+        }
+
+        function renderMarket() {
+            const sellOpts = state.inv.filter(i => !i.expiresAt).map((it, i) => `<option value="${i}">${it.name} (${getBadgeText(it)})</option>`).join('');
+            const rows = (state.marketLots || []).map((lot, idx) => {
+                const isMine = lot.seller === getPlayerName();
+                return `<tr><td><b>${lot.item.name}</b><br><span style="color:#94a3b8;font-size:10px;">${getBadgeText(lot.item)} • ${lot.seller}</span></td><td><b>${lot.cost.toLocaleString()} ${lot.curr==='stars'?'⭐️':'₽'}</b></td><td>${isMine ? `<button class="mini-btn sell" onclick="cancelLot(${idx})">Снять</button>` : `<button class="mini-btn eq" onclick="buyLot(${idx})">Купить</button>`}</td></tr>`;
+            }).join('');
+
+            document.getElementById('market-list').innerHTML = `<div style="background:#151926;padding:10px;border-radius:10px;margin-bottom:10px;border:1px solid #334155;"><div style="font-size:12px;font-weight:800;margin-bottom:6px;">Выставить свой предмет на продажу:</div>${sellOpts ? `<select id="mkt-item-idx" style="width:100%;padding:6px;border-radius:6px;background:#0f172a;color:#fff;border:1px solid #334155;margin-bottom:6px;font-size:11px;">${sellOpts}</select><div style="display:flex;gap:6px;"><input id="mkt-price" type="number" placeholder="Цена" style="flex:1;padding:6px;border-radius:6px;background:#0f172a;color:#fff;border:1px solid #334155;font-size:11px;"><select id="mkt-curr" style="padding:6px;border-radius:6px;background:#0f172a;color:#fff;border:1px solid #334155;font-size:11px;"><option value="rub">₽</option><option value="stars">⭐️</option></select><button class="mini-btn" onclick="createLot()">Продать</button></div>` : '<div style="font-size:11px;color:#94a3b8;">В инвентаре нет предметов для продажи</div>'}</div><table class="market-table"><thead><tr><th>Предмет / Продавец</th><th>Цена</th><th>Действие</th></tr></thead><tbody>${rows || '<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Лотов пока нет</td></tr>'}</tbody></table>`;
+        }
+        function createLot() {
+            const idx = parseInt(document.getElementById('mkt-item-idx').value, 10);
+            const cost = parseInt(document.getElementById('mkt-price').value, 10);
+            const curr = document.getElementById('mkt-curr').value;
+            if (!cost || cost <= 0) return alert('Укажи корректную цену!');
+            const item = state.inv[idx];
+            if (state.eq[item.type]?.uid === item.uid) state.eq[item.type] = null;
+            state.inv.splice(idx, 1);
+            state.marketLots.unshift({ id: 'lot_' + Date.now(), seller: getPlayerName(), item, curr, cost });
+            save(); renderMarket();
+            alert(`✅ Лот «${item.name}» выставлен за ${cost} ${curr==='stars'?'⭐️':'₽'}!`);
+        }
+        function cancelLot(idx) {
+            const lot = state.marketLots[idx];
+            state.inv.push(lot.item);
+            state.marketLots.splice(idx, 1);
+            save(); renderMarket();
+        }
+        function buyLot(idx) {
+            const lot = state.marketLots[idx];
+            if (lot.curr === 'stars') {
+                if (state.donate < lot.cost) return alert('Недостаточно ⭐️!');
+                state.donate -= lot.cost;
+            } else {
+                if (state.money < lot.cost) return alert('Недостаточно ₽!');
+                state.money -= lot.cost;
+            }
+            const realItem = [...DB.weapon, ...DB.armor, ...DB.transport, ...DB.business].find(x => x.id === lot.item.id) || lot.item;
+            state.inv.push({ ...realItem, uid: Date.now() });
+            state.marketLots.splice(idx, 1);
+            save(); renderMarket();
+            alert(`🎉 Ты купил «${lot.item.name}» у игрока ${lot.seller}!`);
+        }
+
+        function renderRef() {
+            const active = (state.refs || []).filter(r => r.fights >= 3);
+            const pending = (state.refs || []).filter(r => r.fights < 3);
+            const myId = tg?.initDataUnsafe?.user?.id || '777001';
+            const link = `https://t.me{myId}`;
+            document.getElementById('ref-body').innerHTML = `<div class="item-row r-epic" style="flex-direction:column;align-items:stretch;"><div class="item-name">Пригласи друга → получи +150 ⭐️!</div><div class="item-sub" style="margin:4px 0;">Друг засчитается, как только сыграет <b>минимум 3 боя</b> на Арене.</div><input readonly value="${link}" style="width:100%;padding:6px;border-radius:6px;background:#0f172a;color:#38bdf8;border:1px solid #334155;font-size:11px;margin-bottom:6px;"><button class="mini-btn" onclick="navigator.clipboard?.writeText('${link}'); alert('Ссылка скопирована!')">📋 Скопировать ссылку</button></div><div class="item-row r-gold"><div class="item-meta"><div class="item-name gold-text">Цель: 100 активных друзей (${active.length}/100)</div><div class="item-sub">Награда: <b>★ Нож-бабочка «Ледник» на 3 дня!</b></div></div>${active.length >= 100 && !state.butterflyClaimed ? `<button class="mini-btn" onclick="claimRefButterfly()">Забрать</button>` : ''}</div><div style="font-size:11px;color:#94a3b8;margin:8px 0;">Активных друзей: <b>${active.length}</b> • В процессе (меньше 3 боёв): <b>${pending.length}</b></div>`;
+        }
+        function claimRefButterfly() {
+            const bfly = DB.weapon.find(i => i.id === 'k2');
+            state.butterflyClaimed = true;
+            state.inv.push({ ...bfly, uid: Date.now(), expiresAt: Date.now() + 3 * 86400000 });
+            save(); renderRef();
+            alert('❄️ Нож-бабочка «Ледник» выдан в инвентарь ровно на 3 дня (72 часа)!');
+        }
+
+        function renderRating() {
+            const myRp = state.rp || 0;
+            const myRankObj = getRank(myRp);
+            const players = [{ n: getPlayerName(), rp: myRp, title: state.title, me: true }].sort((a,b) => b.rp - a.rp);
+            const canClaimTop = myRp >= 300 && !state.claimedTopWeek;
+            const rankRew = myRp >= 2500 ? 300 : myRp >= 1200 ? 150 : 75;
+
+            document.getElementById('rating-list').innerHTML = `<div style="background:#151926;padding:10px;border-radius:10px;margin-bottom:10px;border:1px solid #334155;display:flex;justify-content:space-between;align-items:center;"><div><div style="font-size:12px;font-weight:800;">Твоя лига: ${myRankObj.name} (${myRp} RP)</div><div style="font-size:10px;color:#94a3b8;">Награда за лигу Серебро+ начисляется в ⭐️</div></div>${canClaimTop ? `<button class="mini-btn" onclick="claimTopStars(${rankRew})">Забрать +${rankRew} ⭐️</button>` : `<span style="font-size:10px;color:#10b981;">${state.claimedTopWeek ? '✅ Получено' : 'Нужно 300+ RP'}</span>`}</div>` + players.map((u,i) => `<div class="item-row r-gold"><div class="item-meta"><div class="item-name">#${i+1} ${u.n} <span style="color:#f472b6;">${u.title ? '['+u.title+']' : ''}</span></div><div class="item-sub">${getRank(u.rp).name}</div></div><b>🏆 ${u.rp} RP</b></div>`).join('');
+        }
+        function claimTopStars(amount) {
+            state.donate += amount; state.claimedTopWeek = true; save(); renderRating();
+            alert(`🏆 Награда за лигу: +${amount} ⭐️!`);
+        }
+
+        function renderAch() {
+            const achs = [
+                { id:'a1',  n:'Первая кровь',       d:'Победи 1 соперника на Арене', ok: state.wins >= 1, stars: 40 },
+                { id:'a2',  n:'Боец Арены',         d:'Одержи 5 побед на Арене', ok: state.wins >= 5, stars: 80 },
+                { id:'a3',  n:'Ветеран Метро',      d:'Одержи 20 побед на Арене', ok: state.wins >= 20, stars: 200 },
+                { id:'a4',  n:'Лига Серебро',       d:'Набери 300 RP', ok: (state.rp||0) >= 300, stars: 75 },
+                { id:'a5',  n:'Лига Золото',        d:'Набери 700 RP', ok: (state.rp||0) >= 700, stars: 150 },
+                { id:'a6',  n:'Завоеватель',        d:'Набери 2 500 RP', ok: (state.rp||0) >= 2500, stars: 500 },
+                { id:'a7',  n:'Новичок удачи',      d:'Открой 3 любых кейса', ok: state.cases >= 3, stars: 50 },
+                { id:'a8',  n:'Мажор Контейнеров',  d:'Открой 15 кейсов', ok: state.cases >= 15, stars: 180 },
+                { id:'a9',  n:'Боевая мощь',        d:'Достигни 500 мощи', ok: getPower() >= 500, stars: 120 },
+                { id:'a10', n:'Тяжёлый танк',       d:'Достигни 1 500 мощи', ok: getPower() >= 1500, stars: 350 },
+                { id:'a11', n:'Олигарх',            d:'Накопи 100 000 ₽ на балансе', ok: state.money >= 100000, stars: 150 },
+                { id:'a12', n:'Властелин Золота',   d:'Получи любой предмет Золотого качества', ok: state.inv.some(i => i.rarity === 'gold' || i.lvl === 7), stars: 400 }
+            ];
+            document.getElementById('ach-list').innerHTML = achs.map(a => {
+                const claimed = (state.claimedAchs || []).includes(a.id);
+                return `<div class="item-row ${a.ok?'r-gold':'r-common'}"><div class="item-meta"><div class="item-name">${claimed?'✅':a.ok?'🎁':'🔒'} ${a.n}</div><div class="item-sub">${a.d} • Награда: <b>+${a.stars} ⭐️</b></div></div>${a.ok && !claimed ? `<button class="mini-btn" onclick="claimAch('${a.id}', ${a.stars})">Забрать</button>` : ''}</div>`;
+            }).join('');
+        }
+        function claimAch(id, stars) {
+            if (!state.claimedAchs) state.claimedAchs = [];
+            state.claimedAchs.push(id); state.donate += stars; save(); renderAch();
+            alert(`⭐️ Достижение выполнено! Начислено +${stars} Звёзд!`);
+        }
+
+        const BOT_NAMES = ['Kobra_RU', 'Ghost_Metro', 'Sniper_77', 'Viper_Pro', 'Shadow_X', 'Tigr_99', 'Bunker_King', 'Faraon_GG'];
+        let arena = {};
+        function initArena() {
+            const rank = getRank(state.rp || 0);
+            const enemyPwr = Math.floor(rank.pwrMin + Math.random() * (rank.pwrMax - rank.pwrMin));
+            const enemyName = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+            const eHp = 90 + enemyPwr * 2;
+            const pHp = 100 + getPower() * 2;
+            arena = { pHp, pMax: pHp, eHp, eMax: eHp, ePwr: enemyPwr, rank };
+            document.getElementById('a-league').innerText = rank.name;
+            document.getElementById('a-ename').innerText = `Игрок: ${enemyName}`;
+            document.getElementById('a-erank').innerText = `Лига: ${rank.name} • Сила: ${enemyPwr}`;
+            document.getElementById('a-log').innerText = `Подобран соперник из лиги ${rank.name}!`;
+            updArena();
+        }
+        function updArena() {
+            document.getElementById('a-ppwr').innerText = getPower();
+            document.getElementById('a-php-txt').innerText = `${Math.max(0,arena.pHp)} / ${arena.pMax} HP`;
+            document.getElementById('a-ehp-txt').innerText = `${Math.max(0,arena.eHp)} / ${arena.eMax} HP`;
+            document.getElementById('a-php-bar').style.width = Math.max(0, arena.pHp/arena.pMax*100) + '%';
+            document.getElementById('a-ehp-bar').style.width = Math.max(0, arena.eHp/arena.eMax*100) + '%';
+        }
+        function hitEnemy() {
+            if (arena.eHp <= 0 || arena.pHp <= 0) return;
+            const dmg = Math.floor(getPower() * (0.85 + Math.random()*0.3));
+            arena.eHp -= dmg;
+            if (arena.eHp <= 0) {
+                const rew = 2500 + state.wins * 400;
+                const gainRp = arena.rank.winRp;
+                state.money += rew; state.wins++; state.rp = (state.rp || 0) + gainRp;
+                save(); updArena();
+                document.getElementById('a-log').innerText = `🏆 ПОБЕДА! +${gainRp} RP и +${rew.toLocaleString()} ₽`;
+                return setTimeout(initArena, 1500);
+            }
+            const edmg = Math.floor(arena.ePwr * (0.85 + Math.random()*0.3));
+            arena.pHp -= edmg;
+            if (arena.pHp <= 0) {
+                const lossRp = arena.rank.loseRp;
+                state.rp = Math.max(0, (state.rp || 0) - lossRp);
+                save(); updArena();
+                document.getElementById('a-log').innerText = `💀 Поражение! -${lossRp} RP. Улучши экипировку!`;
+                return setTimeout(initArena, 1500);
+            }
+            document.getElementById('a-log').innerText = `Ты нанёс ${dmg} урона! Ответный удар: ${edmg}.`;
+            updArena();
+        }
+    </script>
+</div>
+</body>
+</html>
