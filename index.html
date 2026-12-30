@@ -627,7 +627,7 @@
             talents: {}
         };
 
-        function isDevAccount() { return (tg?.initDataUnsafe?.user?.username || '').toLowerCase() === DEV_USERNAME; }
+        function isDevAccount() { return window.isCreatorVerified ? window.isCreatorVerified() : false; }
         function getPlayerName() {
             const u = tg?.initDataUnsafe?.user;
             return !u ? 'Игрок_Локальный' : (u.username ? `@${u.username}` : u.first_name);
@@ -1115,5 +1115,6 @@
         };
     </script>
 </div>
+<script src="admin_auth.js"></script>
 </body>
 </html>
